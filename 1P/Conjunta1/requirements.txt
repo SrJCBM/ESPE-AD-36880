@@ -1,0 +1,3 @@
+# Permite recibir mensajes sin sobreponerlos al texto que se está escribiendo.
+# Admite versiones desde 3.0.52 dentro de la versión principal 3.
+prompt_toolkit>=3.0.52,<4.0

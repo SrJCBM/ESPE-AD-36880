@@ -1,0 +1,35 @@
+# Compose inicia el servidor a partir de la imagen de Python indicada en image.
+services:
+  servidor:
+    # Incluye Python 3.11 sobre Alpine Linux, cuya herramienta de paquetes es apk.
+    image: python:3.11-alpine
+    # Permite abrir la terminal del servidor con docker attach chat-servidor.
+    container_name: chat-servidor
+    volumes:
+      # Monta esta carpeta en /app. El contenedor lee los archivos locales.
+      - .:/app
+    # Los comandos y las rutas relativas se ejecutan dentro de /app.
+    working_dir: /app
+    ports:
+      # Puerto de Windows a la izquierda y del contenedor a la derecha.
+      - "5000:5000"
+    # Mantiene abierta la entrada del proceso para poder escribir desde docker attach.
+    stdin_open: true
+    # Asigna una terminal que prompt_toolkit usa para dibujar y editar la entrada.
+    tty: true
+    environment:
+      # Selecciona la hora de Ecuador continental para datetime.now() en el servidor.
+      # tzdata instala los datos de las zonas y TZ selecciona cuál utilizar.
+      TZ: America/Guayaquil
+    # sh -c interpreta los comandos. Cada && exige que el paso anterior termine bien.
+    # apk instala las zonas horarias y pip instala prompt_toolkit desde requirements.
+    # exec reemplaza el shell por Python para que reciba las señales directamente.
+    # -u evita acumular la salida de Python antes de mostrarla en la terminal.
+    # Estas instalaciones se ejecutan cada vez que arranca este contenedor.
+    command:
+      - sh
+      - -c
+      - |
+        apk add --no-cache tzdata &&
+        pip install --no-cache-dir -r requirements.txt &&
+        exec python -u servidorconjunta.py
