@@ -1,0 +1,39 @@
+name: d2-observabilidad
+
+include:
+  - observability/compose.yaml
+
+x-app: &app
+  image: d2-observabilidad/app:local
+  build: .
+  init: true
+  healthcheck:
+    test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=1).close(); urlopen('http://otel-collector:13133/', timeout=1).close()"]
+    interval: 3s
+    timeout: 2s
+    retries: 10
+
+services:
+  pedidos:
+    <<: *app
+    environment:
+      OTEL_SERVICE_NAME: pedidos
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      INVENTORY_URL: http://inventario:8000
+    ports:
+      - "127.0.0.1:${ORDERS_PORT:-8092}:8000"
+    depends_on:
+      inventario:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
+  inventario:
+    <<: *app
+    environment:
+      OTEL_SERVICE_NAME: inventario
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      INVENTORY_DELAY_SECONDS: "${INVENTORY_DELAY_SECONDS:-1.5}"
+    depends_on:
+      otel-collector:
+        condition: service_started
