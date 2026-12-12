@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ {"inicio": "Inicio", "pedidos": "Pedidos", "supervision": "Supervisión", "denegado": "Acceso denegado", "salida": "Sesión cerrada", "error": "Error de inicio" }[screen] }} | Portal de pedidos</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='portal.css') }}">
+</head>
+<body>
+  {% set user = session.get("user") %}
+  <header>
+    <nav aria-label="Navegación principal">
+      <a class="brand" href="{{ url_for('home') }}"><span aria-hidden="true">P</span> Portal de pedidos</a>
+      {% if user %}
+      <div class="navigation">
+        <a href="{{ url_for('orders') }}" {% if screen == "pedidos" %}aria-current="page"{% endif %}>Pedidos</a>
+        {% if user.role == "supervisor" %}<a href="{{ url_for('supervision') }}" {% if screen == "supervision" %}aria-current="page"{% endif %}>Supervisión</a>{% endif %}
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf" value="{{ session.logout_csrf }}">
+          <button class="secondary">Cerrar sesión</button>
+        </form>
+      </div>
+      {% endif %}
+    </nav>
+  </header>
+  <main>
+    {% if screen in ("inicio", "salida", "error") %}
+    <section class="hero">
+      <p class="eyebrow">Aplicaciones Distribuidas · D4</p>
+      {% if screen == "inicio" %}
+      <h1>Consulta tus pedidos</h1>
+      <p class="lead">Revisa el estado de los pedidos e ingresa al reporte de supervisión si tu cuenta tiene ese permiso.</p>
+      {% elif screen == "salida" %}
+      <h1>Sesión cerrada</h1>
+      <p class="lead">Vuelve a iniciar sesión para consultar los pedidos.</p>
+      {% else %}
+      <h1>No se pudo iniciar sesión</h1>
+      <p class="lead">Inicia el proceso de nuevo para obtener una solicitud de acceso válida.</p>
+      {% endif %}
+      {% if user %}
+      <a class="button" href="{{ url_for('orders') }}">Ir a pedidos</a>
+      {% else %}
+      <a class="button" href="{{ url_for('login') }}">Iniciar sesión con Keycloak <span aria-hidden="true">→</span></a>
+      {% endif %}
+    </section>
+    {% else %}
+    <div class="identity" aria-label="Sesión actual">
+      <span class="avatar" aria-hidden="true">{{ user.name[0]|upper }}</span>
+      <div><strong>{{ user.name }}</strong><small>Cuenta de Keycloak</small></div>
+      <span class="badge">{{ user.role or "Sin rol" }}</span>
+    </div>
+    {% if screen == "denegado" %}
+    <section class="hero denied">
+      <p class="eyebrow">HTTP 403</p>
+      <h1>Acceso denegado</h1>
+      <p class="lead">{% if user.role == "lector" %}El reporte requiere el rol supervisor. Tu cuenta puede consultar los pedidos.{% else %}Tu cuenta requiere un rol del portal para acceder a esta sección.{% endif %}</p>
+      {% if user.role %}<a class="button" href="{{ url_for('orders') }}">Volver a pedidos</a>{% endif %}
+    </section>
+    {% else %}
+    {% if screen == "supervision" %}
+    <h1>Reporte de supervisión</h1>
+    <p class="lead">Pedidos pendientes que requieren seguimiento.</p>
+    <dl class="stats">
+      <div><dt>Pedidos registrados</dt><dd>{{ order_count }}</dd></div>
+      <div><dt>Pendientes</dt><dd>{{ orders|length }}</dd></div>
+    </dl>
+    {% else %}
+    <h1>Pedidos</h1>
+    <p class="lead">Estado de los pedidos de demostración.</p>
+    {% endif %}
+    <div class="table-wrap">
+      <table aria-label="{% if screen == 'supervision' %}Pedidos pendientes{% else %}Pedidos registrados{% endif %}">
+        <thead><tr><th scope="col">Pedido</th><th scope="col">Producto</th><th scope="col">Unidades</th><th scope="col">Estado</th></tr></thead>
+        <tbody>
+          {% for code, product, quantity, status in orders %}
+          <tr><th scope="row">{{ code }}</th><td>{{ product }}</td><td>{{ quantity }}</td><td><span class="status {{ 'pending' if status == 'Pendiente' else 'confirmed' }}">{{ status }}</span></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+    {% endif %}
+  </main>
+  <footer>ESPE · Aplicaciones Distribuidas</footer>
+</body>
+</html>

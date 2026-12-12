@@ -1,0 +1,22 @@
+name: espe-ad-d4
+services:
+  portal:
+    build: .
+    ports:
+      - "127.0.0.1:8094:8000"
+    depends_on:
+      - keycloak
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/health', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 35
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://localhost:8184
+    ports:
+      - "127.0.0.1:8184:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
