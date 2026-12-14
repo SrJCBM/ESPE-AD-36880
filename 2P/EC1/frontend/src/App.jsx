@@ -418,7 +418,7 @@ export default function App() {
                   : "text-slate-400 hover:text-white"
               }`}
             >
-              Iniciar Sesión
+              Iniciar sesión
             </button>
             <button
               onClick={() => setAuthMode("register")}
@@ -498,7 +498,7 @@ export default function App() {
               {loading
                 ? "Verificando..."
                 : authMode === "login"
-                ? "Ingresar con Token JWT"
+                ? "Iniciar sesión"
                 : "Registrar e Ingresar"}
             </button>
           </form>
