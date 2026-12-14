@@ -1,0 +1,62 @@
+name: ticketvault-ec1
+
+include:
+  - observability/compose.yaml
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ticketvault-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ticketvault}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ticketvault123}
+      POSTGRES_DB: ${POSTGRES_DB:-ticketvault}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ticketvault} -d ${POSTGRES_DB:-ticketvault}"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  backend:
+    build:
+      context: ./backend
+    container_name: ticketvault-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-ticketvault}:${POSTGRES_PASSWORD:-ticketvault123}@postgres:5432/${POSTGRES_DB:-ticketvault}
+      SECRET_KEY: ${SECRET_KEY:-espe-ticketvault-jwt-secret-key-2026}
+      OTEL_SERVICE_NAME: ticketvault-backend
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_ENABLED: "true"
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+    healthcheck:
+      # Además de la API, comprueba que el Collector acepte conexiones OTLP.
+      test: ["CMD", "python", "-c", "from socket import create_connection; from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=1).close(); create_connection(('otel-collector', 4318), timeout=1).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: ticketvault-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
